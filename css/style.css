@@ -193,6 +193,10 @@ nav.tabs .brand { display: none; }
 .seat.turn { box-shadow: 0 0 0 2px var(--accent-warm), 0 0 14px rgba(240,179,84,.55), 0 4px 9px rgba(0,0,0,.5); }
 .seat.wait { box-shadow: 0 0 0 2px var(--accent), 0 4px 9px rgba(0,0,0,.5); }
 .seat.out { opacity: .38; filter: grayscale(.7); }
+/* the last seconds of a game: the winner's board glows before the results */
+.seat.won { box-shadow: 0 0 0 2px #f5d76e, 0 0 18px rgba(245,215,110,.75), 0 4px 9px rgba(0,0,0,.5); animation: wonPulse 1.1s ease-in-out infinite; }
+@keyframes wonPulse { 50% { box-shadow: 0 0 0 3px #f5d76e, 0 0 26px rgba(245,215,110,.95), 0 4px 9px rgba(0,0,0,.5); } }
+@media (prefers-reduced-motion: reduce) { .seat.won { animation: none; } }
 .mon.hit { animation: shake .35s; }
 .float { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); font-weight: 900; font-size: 15px; pointer-events: none; animation: floatup 1.1s ease-out forwards; text-shadow: 0 1px 3px #000; z-index: 5; }
 @keyframes floatup { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -26px); } }

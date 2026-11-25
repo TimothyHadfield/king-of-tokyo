@@ -72,6 +72,7 @@ King of Tokyo to play and study: exact rules (2016 default, 2011 switch), comput
 - First player random (rules: claw roll-off). Empty deck: reshuffle discards.
 - Metamorph gives no Friend of Children bonus (Dized FAQ over the BGA sheet).
 - Card win % leaves out buys in the game's last round (those are bought to finish).
+- 2026-11-25 (Catan lessons wave): a game that ends while you watch stays on the table 4.5 s (2.5 s on fast), the winner's seat glowing gold, before the results sheet; another monster's hit on you shows a short toast ("X hit you: −N ♥"). Verified with a full 4-player game in WebKit at 393×659 and 1280×800.
 - Knock-out odds use the measured claw share of computer attackers' final dice (measured 13.6%, `Bots.CFG.claw` = 0.13), not 1/6.
 
 ## Sound map (event → sound, `js/fx-events.js` plan)

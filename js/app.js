@@ -227,6 +227,7 @@ function render() {
 // ?botms=N in the address overrides the computers' pace (used by the automated screen tests)
 const BOTMS = (() => { try { const v = +new URLSearchParams(location.search).get('botms'); return v > 0 ? v : 0; } catch (e) { return 0; } })();
 function speedMs() { return BOTMS || (store.settings.speed === 'fast' ? 320 : 750); }
+const FINALE_MS = 4500, FINALE_FAST = 2500; // the last moment stays on the table this long before the results
 
 function startLocal(resume, quiet, tutorial, daily) {
   closeRoom();
@@ -331,7 +332,11 @@ function fxReact(prev, s, was) {
       continue;
     }
     if (!onPlay) continue;
-    if (x.e === 'dmg') { monEls(x.s).forEach(el => FX.flash(el, 'rgba(239,84,104,.55)')); if (x.n >= 4 && board) FX.shake(board); }
+    if (x.e === 'dmg') {
+      monEls(x.s).forEach(el => FX.flash(el, 'rgba(239,84,104,.55)')); if (x.n >= 4 && board) FX.shake(board);
+      // another monster hurt you: say so (the "Stay in Tokyo?" question already does when it follows)
+      if (x.s === me && pub.cur !== me && pub.players[pub.cur] && !ui.restoring && !(pub.ask && pub.ask.waiting.includes(me)) && !evs.some(y => y.e === 'over')) toast(pub.players[pub.cur].name + ' hit you: −' + x.n + ' ♥');
+    }
     else if (x.e === 'ko') { monEls(x.s).forEach(el => { FX.flash(el, 'var(--bad)'); FX.shake(el); }); if (board) FX.shake(board); if (pub.cur === me && x.s !== me) big = big || monEls(x.s)[0] || board; }
     else if (x.e === 'enter') { if (board) FX.shake(board); }
     else if (x.e === 'vp' || x.e === 'en') {
@@ -553,6 +558,7 @@ function renderGame(v) {
   const pub = snap.pub, me = snap.mySeat, t = pub.t;
   const ask = myAsk();
   const P = pub.players;
+  if (pub.over && ui.sawLive && !ui.endShown) ui.finaleUntil = Date.now() + (store.settings.speed === 'fast' || BOTMS ? FINALE_FAST : FINALE_MS);
   // a new roll: kept dice from the engine become the starting keep selection
   const rollKey = t ? pub.turnNo + ':' + t.rollId : null;
   const newRoll = rollKey !== ui.lastRoll;
@@ -572,6 +578,7 @@ function renderGame(v) {
     const p = P[i], cls = ['mon', 'seat'];
     if (i === me) cls.push('me');
     if (pub.cur === i && !pub.over) cls.push('turn');
+    if (pub.over && pub.winners.includes(i) && ui.finaleUntil > Date.now()) cls.push('won');
     if (pub.tokyo.city === i) cls.push('tokyo');
     if (pub.tokyo.bay === i) cls.push('tokyo', 'bay');
     if (!p.alive) cls.push('out');
@@ -739,7 +746,14 @@ function renderGame(v) {
   markDrawn();
   floats(pub);
   dealIn(dealt);
-  if (pub.over && !ui.endShown) { ui.endShown = true; setTimeout(() => showEnd(), 700); }
+  // the game just ended at the table: it stays in view a few seconds with the winner glowing, then the results
+  // (the Catan lesson, Tim 2026-11-25: "it instantly ends"); a game opened already over shows them at once
+  if (pub.over && !ui.endShown) {
+    ui.endShown = true;
+    const ms = ui.finaleUntil > Date.now() ? ui.finaleUntil - Date.now() : 700;
+    setTimeout(() => { ui.finaleUntil = 0; if (ui.tab === 'play' && room) renderPlay(); showEnd(); }, ms);
+  }
+  ui.sawLive = !pub.over;
   // nothing left to do with the dice: resolve on its own
   // (one timer only: every redraw, like tapping a die, used to start another one and the second 'done' failed)
   clearTimeout(ui.autoDone);
