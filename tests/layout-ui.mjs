@@ -65,10 +65,22 @@ const MEASURE = () => {
   // my cards: each one on screen with at least a 14 px strip showing (the next card covers the rest)
   const my = qa('#game .mine .chipcard').filter(vis);
   const strips = my.map((e, k) => { const r = R(e); const nx = my[k + 1] ? R(my[k + 1]).left : r.right; return Math.round(Math.min(r.right, nx) - r.left); });
-  const box = q('#game .mine') ? R(q('#game .mine')) : { left: 0, right: W };
+  const box = q('#game .myarea') ? R(q('#game .myarea')) : { left: 0, right: W };
   const myOff = my.filter(e => { const r = R(e); return r.right > Math.min(W, box.right) + 1 || r.left < Math.max(0, box.left) - 1 || r.bottom > H + 1; }).length;
+  // fit pass (2026-11-27): each of my cards shows its whole name (not a sliver): the part not covered by the next card
+  // is wide and tall enough, the name is 10 px+, and it is not cut (a name over 20 letters may end in "…" on line 2)
+  const visW = my.map((e, k) => { const r = R(e); const nx = my[k + 1] ? R(my[k + 1]) : null; return nx && Math.abs(nx.top - r.top) < 4 && nx.left > r.left ? Math.min(r.width, nx.left - r.left) : r.width; });
+  const myNames = my.map(e => e.querySelector('.nm'));
+  const nameCut = myNames.filter(n => (n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1) && n.textContent.length <= 20).map(n => n.textContent);
+  const myCard = my.length ? { minW: Math.round(Math.min(...visW)), minH: Math.round(Math.min(...my.map(e => R(e).height))), w: Math.round(R(my[0]).width), font: Math.min(...myNames.map(fs)) } : null;
+  // rivals' cards on laptop: each one's name strip is wide enough to read
+  const rivalStrip = Math.min(99, ...opp.flatMap(seat => { const c = [...seat.querySelectorAll('.scards .chipcard')].filter(vis); return c.slice(0, -1).map((e, k) => Math.round(R(c[k + 1]).left - R(e).left)); }));
   const abil = qa('#game .myarea .btn.small').filter(vis);
   const abilOff = abil.filter(e => { const r = R(e); return r.right > W + 1 || r.left < -1 || r.bottom > H + 1; }).length;
+  const abilH = abil.length ? Math.round(Math.min(...abil.map(e => R(e).height))) : 0;
+  // nothing of mine (cards, board, buttons) runs into the action buttons
+  const actsR = q('#game .acts') ? R(q('#game .acts')) : null;
+  const intoActs = actsR ? [...my, ...abil, q('#game .seat.me')].filter(Boolean).filter(e => { const r = R(e); return r.bottom > actsR.top + 1 && r.top < actsR.bottom && r.right > actsR.left && r.left < actsR.right; }).length : 0;
   // rivals' cards stay on their own board
   const spill = opp.flatMap(seat => { const sr = R(seat); return [...seat.querySelectorAll('.scards .chipcard')].filter(vis).filter(c => { const r = R(c); return r.right > sr.right + 1 || r.left < sr.left - 1; }).map(() => seat.querySelector('.nmx').textContent); });
   // every card's rules text fits the laptop market card (texts from both editions)
@@ -94,7 +106,8 @@ const MEASURE = () => {
     rivalName: mins('#game .opps .nmx'),
     tags: Math.min(mins('#game .spot .tag'), mins('#game .where')),
     cardName: mins('#game .market .pc .nm'),
-    my: my.length, minStrip: Math.min(...strips), myOff, abil: abil.length, abilOff,
+    actsOff: actsR && q('#v-play') ? Math.round(actsR.bottom - R(q('#v-play')).bottom) : 0,
+    my: my.length, minStrip: Math.min(...strips), myOff, abil: abil.length, abilOff, abilH, myCard, nameCut, rivalStrip, intoActs,
     spill, cut: cut.length, cutIds: cut.slice(0, 6),
     // the CITY/BAY tag never sits on the monster or its name
     tagHit: qa('#game .spot').flatMap(sp => { const t = sp.querySelector('.tag'); if (!t) return []; const tr = R(t);
@@ -127,8 +140,18 @@ for (const [name, eng, vp] of SIZES) {
   check(!m.tagHit.length, `${name}: the Tokyo City/Bay labels don't cover a monster or its name ${JSON.stringify(m.tagHit)}`);
   check(m.tags >= 10, `${name}: Tokyo City/Bay labels at least 10 px (${m.tags})`);
   check(m.cardName >= 10 || vp.width >= 900 && m.cardName >= 10, `${name}: market card names at least 10 px (${m.cardName})`);
-  check(m.my === 7 && m.myOff === 0 && m.minStrip >= 14, `${name}: all 7 of my cards on screen, each at least 14 px showing (off ${m.myOff}, smallest ${m.minStrip} px)`);
+  check(m.my === 7 && m.myOff === 0, `${name}: all 7 of my cards on screen (off ${m.myOff})`);
   check(m.abil >= 1 && m.abilOff === 0, `${name}: my ability button (Heal) on screen (${m.abil} shown, ${m.abilOff} off)`);
+  // fit pass 2026-11-27 (Tim: "I can barely see my pile at the bottom"): every card readable, not a 14 px sliver
+  const c = m.myCard || {};
+  check(c.minW >= 56 && c.minH >= 26, `${name}: each of my 7 cards shows at least 56x26 px (smallest ${c.minW}x${c.minH})`);
+  check(c.font >= 10 && !m.nameCut.length, `${name}: my card names at least 10 px and not cut (${c.font} px, cut ${JSON.stringify(m.nameCut)})`);
+  check(m.actsOff <= 1, `${name}: the Reroll/Done buttons end above the tab bar (${m.actsOff} px past)`);
+  check(!m.intoActs,`${name}: my cards and board don't run into the Reroll/Done buttons (${m.intoActs} overlap)`);
+  check(m.abilH >= 36, `${name}: ability button at least 36 px tall (${m.abilH})`);
+  if (vp.width >= 900) check(m.rivalStrip >= 30, `${name}: rivals' overlapped cards keep a 30 px+ name strip (${m.rivalStrip})`);
+  if (vp.width >= 900 && vp.height >= 900) check(c.w >= 80, `${name}: my cards grow when there is room (${c.w} px wide)`);
+  console.log(`  ${name}: board ${m.board && m.board.w}x${m.board && m.board.h}, my card ${c.w} px wide`);
   check(!m.spill.length, `${name}: rivals' cards stay on their own board (${JSON.stringify(m.spill)})`);
   if (vp.width >= 900) check(m.cut === 0, `${name}: every card's name and rules text fit the market card (${m.cut} cut ${JSON.stringify(m.cutIds)})`);
   check(!m.overflow, `${name}: no page scroll`);

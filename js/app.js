@@ -347,7 +347,9 @@ function fxReact(prev, s, was) {
     else if (x.e === 'buy') {
       // a rival's new card: one line saying what it does (you read your own when you buy it)
       if (x.s !== me && CARDS[x.id] && pub.players[x.s] && !ui.restoring) { toast(pub.players[x.s].name + ' buys ' + CARDS[x.id].name + ': ' + CARDS[x.id].text); const t = $('.toast'); if (t) t.style.pointerEvents = 'none'; }
-      const o = (was || []).find(w => w.id === x.id), dest = x.s === me ? ($('#v-play .myarea .mine') || monEls(x.s)[0]) : monEls(x.s)[0];
+      // my row (on a phone it is laid out as part of my area's grid and has no box of its own: fly to the area)
+      const myRow = $('#v-play .myarea .mine'), o = (was || []).find(w => w.id === x.id);
+      const dest = x.s === me ? ((myRow && myRow.getClientRects().length ? myRow : $('#v-play .myarea')) || monEls(x.s)[0]) : monEls(x.s)[0];
       if (o) glide(o, dest);
       monEls(x.s).forEach(el => FX.pop(el)); if (x.s === me) { const c = [...document.querySelectorAll('#v-play .mine .chipcard[data-card]')].pop(); if (c) FX.pop(c); } }
     else if (x.e === 'sweep') { const dp = $('#dpile'); (was || []).forEach(o => glide(o, dp)); }
@@ -591,7 +593,7 @@ function renderGame(v) {
     const fanMax = P.length - (P[me] ? 1 : 0) >= 5 ? 2 : 6;
     const pe = pub.evo && p.evo ? p.evo : [], nc = p.cards.length + pe.length;
     const fan = p.cards.map(c => `<i class="k${Art.cardKind(c.id)}"></i>`).concat(pe.map(c => `<i style="--c:${evoCol(c.id)}"></i>`)).slice(0, fanMax).join('');
-    const cards = i === me ? '' : `<span class="scards">${p.cards.map(c => miniCard(c, 'opp')).join('')}${pe.map(c => evoMini(c, 'opp')).join('')}</span>${nc ? `<span class="ncards" aria-label="${nc} cards">${fan}${nc > fanMax ? `<b>${nc}</b>` : ''}</span>` : ''}`;
+    const cards = i === me ? '' : `<span class="scards">${p.cards.map(c => miniCard(c, 'opp')).join('')}${pe.map(c => evoMini(c, 'opp')).join('')}</span>${nc ? `<span class="ncards" aria-label="${nc} cards">${fan}<b>${nc}</b></span>` : ''}`;
     return `<div class="${cls.join(' ')}" data-mon="${i}" style="--mc:${col};--n:${Math.max(1, nc)}">
       <div class="mboard">${where}<span class="av">${playerFace(p, i)}</span><span class="nmx">${esc(i === me ? (p.name === 'You' ? 'You' : p.name) : p.name)}</span>
         <span class="dial hp">${Art.icon('H', 12)}<b data-n="hp">${p.hp}</b></span><span class="dial vp">${Art.icon('VP', 12)}<b data-n="vp">${p.vp}</b></span></div>
@@ -680,6 +682,10 @@ function renderGame(v) {
     + myHand.map(id => evoMini({ id }, 'hand' + (evoCan(pub, me, ask, id) ? ' ab' : ''))).join('')
     + (snap.mine && snap.mine.top && ask === 'buy' ? `<span class="chipcard mini ab top" data-top="1"><span class="nm">Top: ${esc(CARDS[snap.mine.top].name)}</span></span>` : '');
   const nMine = (myP ? myP.cards.length : 0) + myEvo.length + myHand.length + (snap.mine && snap.mine.top && ask === 'buy' ? 1 : 0);
+  // phone: my area is a 5-column grid (my board 2 columns x 2 rows, the ability buttons the last 1-2 columns);
+  // the rows it needs, so a crowded table can't squeeze the cards over the buttons below
+  const nAbil = (abil.html.match(/<button/g) || []).length, beside = 2 * (3 - Math.min(2, nAbil));
+  const myRows = 2 + Math.ceil(Math.max(0, nMine - beside) / 5);
 
   // ---- market: draw deck, three face-up cards, discard pile
   const canBuy = ask === 'buy' || ask === 'opp';
@@ -715,7 +721,7 @@ function renderGame(v) {
       <button class="icon-btn" id="btn-menu" aria-label="Game menu"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></div>
     <div class="dice">${dice}</div>
     ${wide ? '' : odds}
-    <div class="myarea">${myP ? seat(me) : ''}<div class="mine" style="--n:${Math.max(1, nMine)}">${mine || '<span class="nocards sr-only">No cards yet</span>'}</div>${abil.html ? `<div class="abil">${abil.html}</div>` : ''}</div>
+    <div class="myarea r${Math.min(myRows, 5)}" style="--rows:${myRows}">${myP ? seat(me) : ''}<div class="mine" style="--n:${Math.max(1, nMine)}">${mine || '<span class="nocards sr-only">No cards yet</span>'}</div>${abil.html ? `<div class="abil">${abil.html}</div>` : ''}</div>
     <div class="acts">${acts}</div>
     <div id="g-side">${wide ? odds : ''}<div class="panel logbox"><span class="label">Log</span><div class="scroll" style="flex:1"><ul class="log">${logHtml}</ul></div></div></div>`;
   const tpl = document.createElement('template'); tpl.innerHTML = html;
@@ -740,7 +746,8 @@ function renderGame(v) {
   // a row squeezed so its cards overlap shows each name from its left edge (the part still in view)
   v.querySelectorAll('.mine, .seat .scards').forEach(row => {
     const c = row.querySelectorAll('.chipcard');
-    row.classList.toggle('tight', c.length > 1 && c[1].getBoundingClientRect().left - c[0].getBoundingClientRect().left < c[0].getBoundingClientRect().width - 14);
+    const r0 = c.length > 1 ? c[0].getBoundingClientRect() : null, r1 = r0 ? c[1].getBoundingClientRect() : null;
+    row.classList.toggle('tight', !!r0 && Math.abs(r1.top - r0.top) < 4 && r1.left - r0.left < r0.width - 14);
   });
   wireGame(v, pub, me, ask);
   markDrawn();
@@ -778,7 +785,9 @@ function cardFace(id, cls, cost, attrs, tag) {
 // a small keep card on the table in front of its owner (tap for the full card)
 function miniCard(c, extra) {
   const d = CARDS[c.id];
-  return `<span class="chipcard mini${extra ? ' ' + extra : ''}" data-card="${c.id}" data-k="${c.k}" title="${esc(d.name)}"><span class="nm">${esc(d.name)}</span><span class="art k${Art.cardKind(c.id)}">${Art.cardIcon(c.id, 18)}</span>${c.as ? `<span class="as">${esc(CARDS[c.as].name)}</span>` : ''}${c.c != null ? `<span class="ctr">${c.c}</span>` : ''}</span>`;
+  // a name with a long word ("Regeneration") is set a touch tighter so the word fits a phone tab's line
+  const lw = d.name.split(/[\s-]/).some(w => w.length > 8);
+  return `<span class="chipcard mini${extra ? ' ' + extra : ''}" data-card="${c.id}" data-k="${c.k}" title="${esc(d.name)}"><span class="nm${lw ? ' lw' : ''}">${esc(d.name)}</span><span class="art k${Art.cardKind(c.id)}">${Art.cardIcon(c.id, 18)}</span>${c.as ? `<span class="as">${esc(CARDS[c.as].name)}</span>` : ''}${c.c != null ? `<span class="ctr">${c.c}</span>` : ''}</span>`;
 }
 // the discard pile: the cards this screen saw go there (the room shares only the count)
 function discardFaces(pub) {
@@ -987,7 +996,9 @@ function wireGame(v, pub, me, ask) {
   v.querySelectorAll('[data-card]').forEach(b => b.onclick = e => {
     e.stopPropagation();
     const nx = b.nextElementSibling && b.nextElementSibling.matches('.chipcard') ? b.nextElementSibling : null;
-    const strip = nx ? nx.getBoundingClientRect().left - b.getBoundingClientRect().left : 99;
+    const nr = nx ? nx.getBoundingClientRect() : null, br = b.getBoundingClientRect();
+    // only a card covered by the next one in the same row is a strip (on a phone the next card may start a new row)
+    const strip = nr && Math.abs(nr.top - br.top) < 4 && nr.left > br.left ? nr.left - br.left : 99;
     const owner = b.closest('[data-mon]') ? +b.closest('[data-mon]').dataset.mon : b.closest('.mine') ? me : -1;
     if (strip < 30 && owner >= 0 && pub.players[owner]) { monsterSheet(owner); return; }
     cardSheet(b.dataset.card, { k: +b.dataset.k });
@@ -1099,7 +1110,7 @@ function evoMini(c, extra) {
   if (!e) return '';
   const hand = /\bhand\b/.test(extra || '');
   const note = hand ? 'In hand' : c.as && EVOS[c.as] ? EVOS[c.as].name : c.on != null ? 'Given' : '';
-  return `<span class="chipcard mini evo${extra ? ' ' + extra : ''}" ${hand ? `data-evh="${c.id}"` : `data-evk="${c.k}" data-evid="${c.id}"`} title="${esc(e.name)}"><span class="nm">${esc(e.name)}</span><span class="art" style="--art:${evoCol(c.id)}">${Art.monster(e.mon, 18)}</span>${note ? `<span class="as">${esc(note)}</span>` : ''}${c.c != null ? `<span class="ctr">${c.c}</span>` : ''}</span>`;
+  return `<span class="chipcard mini evo${extra ? ' ' + extra : ''}" ${hand ? `data-evh="${c.id}"` : `data-evk="${c.k}" data-evid="${c.id}"`} title="${esc(e.name)}"><span class="nm${e.name.split(/[\s-]/).some(w => w.length > 8) ? ' lw' : ''}">${esc(e.name)}</span><span class="art" style="--art:${evoCol(c.id)}">${Art.monster(e.mon, 18)}</span>${note ? `<span class="as">${esc(note)}</span>` : ''}${c.c != null ? `<span class="ctr">${c.c}</span>` : ''}</span>`;
 }
 // permanent evolutions in play an Icy Reflection can copy
 function icyTargets(pub) {

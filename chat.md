@@ -63,3 +63,9 @@
 - **Open**: Tim's calls (switch wording; dashed edge for hand cards; My stats/Daily below the fold vs Join at 6 seats); two-browsers test blocked by the first-visit offer (pre-existing).
 
 ## 2026-10-28 — kit sweep (builder b1): `_coach` 1.2.0 (offer `place:'auto'`, avoids Start + Rules/My stats/Daily; `--coach-offer-bottom` overrides gone), `_pwa` 1.4.0 build 16; offer 0 px over tab bar/Start at 3 sizes (covers small Rules only at 320×568, the one spot left), settings 320 ok; node 116, online 7, coach-ui ALL PASS (new "clear of Start" check), ui-fixes, pwa-check 18/18; live ea945c9.
+
+## 2026-11-27: fit pass (builder, manager wave "fit every game")
+- **Asked** (Tim): "right now in [King of Tokyo] I can barely see my pile at the bottom, and when someone gains a card, make it so that it uses the space effeciently, but you can always see everything you need to see in good sizeing."
+- **Built**: phone my-area as a 5-column grid (board 2x2, ability buttons in the last column, keep cards as name tabs with a kind-colour strip); rows grow with the hand, capped at 3 (4 on tall phones) with inside scroll; laptop cards grow with screen height; rival card count always shown; tighter sideways/SE spacing; tiny Tokyo board hides standees. Stamps style 19, app 16, pwa 18.
+- **Verified**: tightened `tests/layout-ui.mjs` failed 19 checks on the old build, passes now at 7 sizes (bar the known Metamorph flake); node 116, ui-fixes, edge-ui, fx-ui, evo-ui pass; board size measured for 0-13 cards at 393x659, 320x568, 659x393, 393x852.
+- **Open**: hyphenation and inside scroll not tried on a real iPhone.
