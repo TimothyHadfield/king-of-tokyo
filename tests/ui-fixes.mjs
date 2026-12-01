@@ -4,11 +4,12 @@
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { serve } from './serve.mjs';
 const require = createRequire(join(homedir(), '.claude/tools/') + 'x.js');
 const pw = require('playwright');
 
 const args = process.argv.slice(2);
-const url = (args.find(a => a.startsWith('http')) || 'http://127.0.0.1:8614/').replace(/[#?].*$/, '');
+const url = (args.find(a => a.startsWith('http')) || await serve()).replace(/[#?].*$/, '');
 const online = args.includes('--online');
 let failed = 0;
 const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!ok) failed++; };

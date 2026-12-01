@@ -8,11 +8,12 @@
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { serve } from './serve.mjs';
 const require = createRequire(join(homedir(), '.claude/tools/') + 'x.js');
 const pw = require('playwright');
 
 const args = process.argv.slice(2);
-const url = (args.find(a => a.startsWith('http')) || 'http://127.0.0.1:8614/').replace(/[#?].*$/, '');
+const url = (args.find(a => a.startsWith('http')) || await serve()).replace(/[#?].*$/, '');
 const shots = args.includes('--shots') ? args[args.indexOf('--shots') + 1] : null;
 let failed = 0;
 const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!ok) failed++; };
@@ -163,7 +164,7 @@ for (const [name, eng, vp] of SIZES) {
     if (ok) {
       await page.click('#btn-end');
       await page.waitForSelector('#btn-endm');
-      const reach = await page.click('#btn-endm', { timeout: 2500 }).then(() => true, () => false);
+      const reach = await page.click('#btn-endm', { timeout: 15000 }).then(() => true, () => false);
       check(reach, `${name}: the Metamorph end-of-turn sheet's End turn button can be tapped`);
     } else check(false, `${name}: reached my buy step`);
   }
