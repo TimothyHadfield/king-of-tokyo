@@ -154,13 +154,36 @@ const ui = { tab: 'play', mode: null, keep: new Set(), lastRoll: null, change: n
 // the running game's extras: Undo (local, not the Daily or the guided game), whether it counts in My stats,
 // and the turn-by-turn timeline for the end-of-game review
 ui.game = null;
+// ---- the game log (shared kit js/profile.js): it follows the table; opens the record, or carries it on after a reload (repeats are ignored)
+const slotNow = () => (ui.mode === 'online' ? 'online' : 'g');
+const isChal = () => !!PF() && !!snap && !!snap.pub && PF().isChallenge(slotNow());
+const chalOpen = slot => { const o = PF() && PF().openGame(slot); return !!(o && o.c); };
+/** Leaving a challenge game says what it costs first; then() runs if you still want to. */
+function orStay(slot, then) { if (chalOpen(slot)) PF().confirmQuit(slot).then(y => { if (y) then(); }); else then(); }
+function logSync() {
+  const P = PF(); if (!P) return;
+  let code = null; try { code = localStorage.getItem('online.king-of-tokyo'); } catch (e) { /* blocked */ }
+  if (ui.mode !== 'online' && !store.online && !code) P.settle(false, 'online');
+  const pub = snap && snap.pub, me = snap ? snap.mySeat : -1;
+  const cpu = p => p.players.filter((q, i) => i !== me && q.kind === 'computer').map(q => q.lvl || p.level || 'medium');
+  if (ui.mode === 'online') {
+    if (pub && me >= 0 && !pub.over && snap.code) P.begin({ slot: 'online', key: snap.code, mode: 'online', players: pub.players.length, seat: KP.seatOf(pub, me), variant: KP.variant(pub), opp: cpu(pub) });
+    return;
+  }
+  if (!room || !pub) { P.settle(!!(store.saved && !store.saved.tut)); return; }
+  const g = ui.game;
+  if (ui.tut || !g || g.tut) { P.settle(false); return; }
+  if (g.recorded || pub.over) return;
+  const solo = pub.players.filter(q => q.kind === 'human').length === 1, lv = cpu(pub);
+  P.begin({ key: g.gid, mode: solo ? 'computer' : 'friends', level: solo ? KP.tableLevel(lv) : null, players: pub.players.length, seat: KP.seatOf(pub, me), variant: KP.variant(pub), opp: lv, daily: !!g.daily, challenge: solo && g.fresh ? undefined : false });
+}
 function newMeta(o) { return Object.assign({ gid: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), daily: null, helped: false, recorded: false, moved: false, tokyoTurns: 0, tl: [], undo: null }, o || {}); }
 function cleanMeta(m) {
   if (!m || typeof m !== 'object') return newMeta();
   const o = newMeta();
   if (typeof m.gid === 'string') o.gid = m.gid.slice(0, 24);
   if (typeof m.daily === 'string' && /^\d{4}-\d\d-\d\d$/.test(m.daily)) o.daily = m.daily;
-  o.helped = m.helped === true; o.tut = m.tut === true; o.recorded = m.recorded === true; o.moved = m.moved === true;
+  o.helped = m.helped === true; o.tut = m.tut === true; o.recorded = m.recorded === true; o.fresh = m.fresh === true; o.moved = m.moved === true;
   o.tokyoTurns = Number.isInteger(m.tokyoTurns) ? m.tokyoTurns : 0;
   o.tl = Array.isArray(m.tl) ? m.tl.filter(f => f && Number.isInteger(f.n) && Array.isArray(f.p)).slice(-160) : [];
   o.undo = m.undo && m.undo.state && Array.isArray(m.undo.state.players) ? m.undo : null;
@@ -235,7 +258,7 @@ function startLocal(resume, quiet, tutorial, daily) {
   const st = store.settings;
   // the guided first game: fixed seats and options, and the scripted dice (rebuilt the same way after a reload)
   const tut = !!(KT && COACH && (tutorial || (resume && resume.tut)));
-  const meta = resume ? cleanMeta(resume.meta) : newMeta(daily ? { daily: daily.day } : null);
+  const meta = resume ? cleanMeta(resume.meta) : newMeta(Object.assign({ fresh: true }, daily ? { daily: daily.day } : null));
   // today's Daily: you + 3 Medium, 2016 rules, the same deal and dice for everyone that day
   const kinds = resume ? resume.kinds : tut ? KT.KINDS.slice() : daily ? ['human', 'computer', 'computer', 'computer'] : st.kinds.slice();
   let hn = 0;
@@ -401,11 +424,12 @@ function recordStudy(a) {
 function viewState() { return snap && snap.pub; }
 
 function renderPlay() {
+  logSync();
   syncEd();
   const v = $('#v-play');
   if (ui.mode === 'online' && snap && snap.status === 'lobby') return renderLobby(v);
   if (ui.mode === 'online' && (!snap || ['joining', 'none', 'closed', 'left'].includes(snap.status))) {
-    if (snap && (snap.status === 'closed' || snap.status === 'left')) { ui.mode = null; store.online = false; save(); return renderSetup(v); }
+    if (snap && (snap.status === 'closed' || snap.status === 'left')) { if (PF()) PF()[snap.status === 'closed' ? 'cancel' : 'abandon']('online'); ui.mode = null; store.online = false; save(); return renderSetup(v); }
     v.innerHTML = `<div class="setup"><div class="panel"><b>Connecting…</b><span class="muted small">Getting the room.</span><button class="btn" id="btn-cancel">Cancel</button></div></div>`;
     $('#btn-cancel').onclick = () => leaveOnline();
     return;
@@ -427,6 +451,7 @@ function renderSetup(v) {
       <div class="row"><span class="label grow">Monsters</span>${qTip('Each extra “Person” seat is another player passing this phone. With 5 or 6 monsters, Tokyo Bay opens as a second spot in Tokyo.')}</div>
       <div class="seg" id="seg-n">${[2, 3, 4, 5, 6].map(n => `<button data-n="${n}" aria-pressed="${kinds.length === n}">${n}</button>`).join('')}</div>
       <div class="seats${kinds.length >= 5 ? ' dense' : ''}">${seatRows}</div>
+      ${PF() && kinds.filter(k => k === 'human').length === 1 ? PF().challengeHTML() : ''}
       ${store.saved ? `<div class="row"><button class="btn warm grow" id="btn-resume">Resume game</button><button class="btn" id="btn-new">New game</button></div>`
         : `<button class="btn primary" id="btn-new">Start game</button>`}
     </div>
@@ -451,7 +476,7 @@ function renderSetup(v) {
   v.querySelectorAll('.kindbtn').forEach(b => b.onclick = () => {
     const i = +b.dataset.seat; st.kinds[i] = st.kinds[i] === 'human' ? 'computer' : 'human'; save(); renderSetup(v);
   });
-  $('#btn-new').onclick = () => { if (store.saved) recordSaved(store.saved); if (store.saved && store.saved.tut) endTutorial(); store.saved = null; save(); startLocal(null); };
+  $('#btn-new').onclick = () => orStay('g', () => { if (store.saved) recordSaved(store.saved); if (store.saved && store.saved.tut) endTutorial(); store.saved = null; save(); startLocal(null); });
   if ($('#btn-stats0')) $('#btn-stats0').onclick = () => openStats();
   if ($('#btn-daily0')) $('#btn-daily0').onclick = () => startDaily();
   if ($('#btn-resume')) $('#btn-resume').onclick = () => { startLocal(store.saved); if (ui.tut && tour) tour.resume(); };
@@ -509,6 +534,7 @@ async function joinOnlineRoom(code) {
 }
 async function leaveOnline() {
   const r = net.room;
+  if (PF()) PF().abandon('online');
   ui.mode = null; room = null; snap = null; store.online = false; save();
   renderPlay();
   if (r) { try { if (r.isHost && snap && snap.status === 'finished') await r.close(); else await r.leave(); } catch (e) { /* ignore */ } }
@@ -650,7 +676,7 @@ function renderGame(v) {
   // ---- dice
   let dice = '';
   if (t && t.dice.length && pub.cur >= 0) {
-    const adv = ask === 'roll' && store.settings.hints ? safeAdvise(pub, me) : null;
+    const adv = ask === 'roll' && store.settings.hints && !isChal() ? safeAdvise(pub, me) : null;
     const hint = adv ? new Set(adv.keep) : new Set();
     dice = t.dice.map((d, k) => {
       const cls = ['die'];
@@ -889,7 +915,8 @@ function safeKo(pub, me, hp) { try { return Bots.koChance(pub, me, hp); } catch 
 function oddsBar(pub, me, ask) {
   const p = pub.players[me];
   if (!p) return '<div class="odds"></div>';
-  if (ask === 'roll') {
+  const chal = isChal();
+  if (ask === 'roll' && !chal) {
     const adv = safeAdvise(pub, me);
     if (!adv) return '<div class="odds"></div>';
     const keepC = D.countsOf([...ui.keep].map(k => adv.faces[k]));
@@ -897,7 +924,7 @@ function oddsBar(pub, me, ask) {
     const lost = Math.max(0, adv.ev - yours);
     return `<div class="odds" id="odds"><div class="cells"><span>Best <b>${fmt1(adv.ev)}</b> pts</span><span>Yours <b style="color:${scale(1 - lost / 2)}">${lost < 0.05 ? 'best' : '−' + fmt1(lost)}</b></span>${store.settings.hints ? '<span class="muted">● = best keep</span>' : ''}</div>${qTip('Points = expected stars from the dice, plus energy, hearts and claws counted by how much they help you right now. “Yours” is what your current keep gives up versus the best keep. Tap the bar for set and claw chances.')}</div>`;
   }
-  if (ask === 'yield' || (E.inTokyo(pub, me) && p.alive)) {
+  if (!chal && (ask === 'yield' || (E.inTokyo(pub, me) && p.alive))) {
     const ko = safeKo(pub, me, p.hp);
     if (ko == null) return '<div class="odds"></div>';
     // what staying is worth: the start-of-turn Tokyo points, if you live to collect them
@@ -906,7 +933,7 @@ function oddsBar(pub, me, ask) {
     return `<div class="odds" id="odds"><div class="cells"><span>Knock-out risk before your turn <b style="color:${scale(1 - ko / 0.5)}">${pct(ko)}</b></span>${ev}</div>${qTip('If you stay in Tokyo, every monster outside rolls at you once before your next turn. Assumes each of their dice ends as a claw ' + Math.round(Bots.CFG.claw * 100) + '% of the time (measured from computer games). Stay ≈ the ' + gain + ' points for starting your turn in Tokyo times your chance to survive until then. The Hard computer leaves above ' + Math.round(Bots.CFG.stayKo * 100) + '% risk.')}</div>`;
   }
   const lead = Math.max(...pub.players.map(x => x.vp));
-  return `<div class="odds" id="odds"><div class="cells"><span>Deck <b>${pub.deckSize}</b></span><span>Leader <b>${lead}</b>/20</span><span>Turn <b>${pub.turnNo}</b></span></div></div>`;
+  return `<div class="odds" id="odds"><div class="cells">${chal ? PF().markHTML(slotNow()) : ''}<span>Deck <b>${pub.deckSize}</b></span><span>Leader <b>${lead}</b>/20</span><span>Turn <b>${pub.turnNo}</b></span></div></div>`;
 }
 
 function logList(pub, me, n) {
@@ -1293,7 +1320,7 @@ function gameMenu() {
     if ($('#btn-rules1', el)) $('#btn-rules1', el).onclick = () => { closeSheet(); openRules(); };
     if ($('#btn-stats1', el)) $('#btn-stats1', el).onclick = () => openStats();
     // leaving a game after your first move counts as a loss in My stats
-    $('#btn-quit', el).onclick = () => { closeSheet(); if (online) leaveOnline(); else { recordGame(); if (ui.tut) endTutorial(); closeRoom(); store.saved = null; save(); renderPlay(); } };
+    $('#btn-quit', el).onclick = () => { closeSheet(); orStay(online ? 'online' : 'g', () => { if (online) leaveOnline(); else { recordGame(); if (ui.tut) endTutorial(); closeRoom(); store.saved = null; save(); renderPlay(); } }); };
   });
 }
 
@@ -1329,7 +1356,7 @@ function showEnd() {
 }
 
 // ------------------------------------------------------------------ Undo (local games, not the Daily or the guided game)
-function undoMode() { return ui.mode === 'local' && !!ui.game && !ui.tut && !ui.game.daily && !!ui.rng; }
+function undoMode() { return ui.mode === 'local' && !!ui.game && !ui.tut && !ui.game.daily && !!ui.rng && !isChal(); }
 function canUndo() { return undoMode() && !!ui.game.undo && !!snap && !!snap.pub && !snap.pub.over; }
 // the table goes back to just before your last move, with the dice stream where it was (the same dice come back)
 function undo() {
@@ -1350,11 +1377,12 @@ function undo() {
 function recordFrom(st, me, g, online) {
   const P = PF();
   if (!P || !g || g.recorded || g.tut) return;
-  if (!st.over && !g.moved) return;
+  if (!st.over && !g.moved) { P.abandon(online ? 'online' : 'g'); return; }
   g.recorded = true;
   try {
     const r = KP.result({ st, me, helped: g.helped, daily: !!g.daily, online, tokyoTurns: g.tokyoTurns });
     if (g.daily) r.date = g.daily;   // a Daily finished after midnight still belongs to the day it was dealt
+    r.log = Object.assign(KP.details(st, me, { tokyoTurns: g.tokyoTurns, study: store.study }), { slot: online ? 'online' : 'g' }, st.over ? {} : { abort: true });
     P.recordResult(r);
   } catch (e) { /* the stats never stop the game */ }
 }
@@ -1383,6 +1411,7 @@ function startDaily() {
   if (dailyDone()) { openStats('daily'); return; }
   if (room && snap && snap.pub && !snap.pub.over) { toast('Finish or quit this game first.'); return; }
   if (P.isOpen()) P.closePanel();
+  if (store.saved && chalOpen('g')) { orStay('g', () => { recordSaved(store.saved); store.saved = null; save(); startDaily(); }); return; }
   if (store.saved) { recordSaved(store.saved); store.saved = null; save(); }
   const day = P.daily.date();
   if (ui.tab !== 'play') setTab('play', true);

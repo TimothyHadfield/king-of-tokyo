@@ -639,3 +639,13 @@ table.res tr.me td:first-child { font-weight: 700; }
   .mine { --mw: clamp(76px, calc(10.5vh - 8px), 104px); }
   .mine .chipcard.mini .nm { font-size: clamp(10px, calc(var(--mw) * .135), 12px); min-height: 3.4em; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere; }
 }
+
+/* new-game screen, 5-6 monsters on a short phone: the Challenge switch takes one line, so Join stays in view */
+@media (max-width: 899px) and (max-height: 700px) and (orientation: portrait) {
+  .setup:has(.dense) .hero p, .setup:has(.dense) .hero img, .setup:has(.dense) .pf-chal small { display: none; }
+  .setup:has(.dense) .hero .btn { min-height: 32px; padding-top: 4px; padding-bottom: 4px; }
+  .setup:has(.dense) .pf-chal { min-height: 30px; }
+  .setup:has(.dense) { gap: 6px; }
+  .setup:has(.dense) .panel { gap: 6px; padding-top: 7px; padding-bottom: 7px; }
+  .seats.dense .seatrow { min-height: 30px; }
+}

@@ -31,11 +31,24 @@
   // Today's Daily game: the same deal and dice for everyone that day. Standard 2016 rules, you + 3 Medium.
   const DAILY = { level: 'medium', computers: 3, edition: '2016' };
 
+  // Names for the Stats tab (the game log, kit 2.0)
+  const LOG = { scoreName: 'Stars', othersName: 'Best opponent', roundsName: 'Turns', note: 'No undo, hints or odds. Quitting is a loss.',
+    x: { alive: { name: 'Still standing', pct: true }, hp: { name: 'Hearts left', dp: 1 }, cards: { name: 'Cards at the end', dp: 1 }, tok: { name: 'Turns started in Tokyo', dp: 1 }, pts: { name: 'Wins on stars', pct: true }, lost: { name: 'Dice value lost', dp: 1 }, best: { name: 'Best dice choices', pct: true } } };
+  const variant = st => (st.duel ? 'Duel' : st.edition ? st.edition + ' rules' : 'Standard') + (st.evo ? ', evolutions' : '');
+  const seatOf = (st, me) => (Number.isInteger(st.first) ? (me - st.first + st.players.length) % st.players.length + 1 : null);
+  // g = { tokyoTurns, study: [{ lost }] }
+  function details(st, me, g) {
+    const P = st.players, p = P[me] || {}, sd = (g && g.study) || [], over = !!st.over, win = over && (st.winners || []).indexOf(me) >= 0;
+    return { score: p.vp || 0, others: P.filter((_, i) => i !== me).map(q => q.vp || 0), rounds: st.turnNo ? Math.ceil(st.turnNo / P.length) : null, players: P.length, seat: seatOf(st, me), variant: variant(st),
+      x: { alive: over ? (p.alive ? 1 : 0) : null, hp: p.alive ? p.hp : 0, cards: (p.cards || []).length, tok: g ? g.tokyoTurns || 0 : null, pts: win ? (st.why === 'points' ? 1 : 0) : null,
+        lost: sd.length ? Math.round(sd.reduce((a, x) => a + x.lost, 0) * 10) / 10 : null, best: sd.length ? sd.filter(x => x.lost < 0.05).length / sd.length : null } };
+  }
+
   function init(onDaily) {
     if (!root.Profile) return false;
     root.Profile.init({
       game: 'king-of-tokyo', levels: LEVELS, achievements: ACH, draws: true,
-      modes: { computer: { name: 'vs computer' }, help: { name: 'With help' }, friends: { name: 'Pass and play' }, online: { name: 'Online' } },
+      modes: { computer: { name: 'vs computer' }, help: { name: 'With help' }, friends: { name: 'Pass and play' }, online: { name: 'Online' } }, log: LOG,
       daily: { title: 'Daily game', onPlay: () => onDaily && onDaily() },
     });
     return true;
@@ -66,7 +79,7 @@
     return { mode, level, won: mode === 'friends' ? null : w, draw: mode === 'friends' ? false : draw, score: p.vp || 0, daily: !!g.daily && mode !== 'online', extra };
   }
 
-  const api = { LEVELS, ACH, DAILY, RANK, init, tableLevel, result };
+  const api = { LEVELS, ACH, DAILY, RANK, LOG, variant, seatOf, details, init, tableLevel, result };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.KotProfile = api;
 })(typeof window !== 'undefined' ? window : globalThis);

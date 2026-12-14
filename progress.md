@@ -1,6 +1,7 @@
 # King of Tokyo Lab: progress
 
 ## START HERE
+2026-12-14: **game log + challenge games** (profile kit 2.0, copied unchanged). `logSync()` in `js/app.js` runs on every `renderPlay()`; names and per-game numbers are `LOG`/`details` in `js/kotprofile.js`. A challenge game has no Undo, green dots or odds strip. Pass and play is logged but never a challenge. Test: `node tests/challenge-ui.mjs <url> <outDir>`. Online recording not checked on live Firebase. `tests/coach-ui.mjs` times out on a sheet's Close button; it did before this change too.
 Read this file, then `CLAUDE.md`, then `docs/rules-check.md`. Last updated 2026-11-27 (fit pass: phone keep cards as name tabs).
 Live: https://timothyhadfield.github.io/king-of-tokyo/ · Repo: TimothyHadfield/king-of-tokyo (public)
 
