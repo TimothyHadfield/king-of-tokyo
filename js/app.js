@@ -1,6 +1,6 @@
 /* King of Tokyo Lab: screens. Local games run through the shared online module's createLocal
    (same snapshot shape as online rooms), online rooms through createOnline. */
-import { createLocal } from './online.js?v=a3d0418b';
+import { createLocal, findPlayers } from './online.js?v=9e5f984d';
 
 const { CARDS, MONSTERS, EDITIONS } = window.KotCards;
 // CARDS holds the names/costs/texts of one edition at a time: the running game's, else the Settings choice
@@ -493,13 +493,23 @@ function renderSetup(v) {
 // ------------------------------------------------------------------ online
 async function loadOnline() {
   if (net.room) return net.room;
-  const mod = await import('./online.js?v=a3d0418b');
+  const mod = await import('./online.js?v=9e5f984d');
   if (net.room) return net.room;
   net.room = mod.createOnline({ game: GAME, gameId: 'king-of-tokyo', botDelayMs: 900 });
   net.room.on('change', s => { if (ui.mode !== 'online') return; onSnap(s); });
   net.room.on('error', msg => { toast(String(msg)); if (ui.tab === 'play') renderPlay(); });
   return net.room;
 }
+// "Find players" (shared online.js): lists waiting rooms; a tap types the code and presses Join.
+// "Make a room and wait" leaves seat 2 open for a friend if every other seat is a computer.
+findPlayers({
+  online: loadOnline, code: '#in-code', join: '#btn-join', create: '#btn-create',
+  onCreate: () => {
+    const k = store.settings.kinds;
+    if (k.length > 1 && !k.slice(1).includes('human')) { k[1] = 'human'; save(); }
+    createOnlineRoom();
+  },
+});
 function needName() {
   const n = (store.settings.name || '').trim();
   if (!n) { toast('Type your name first.'); const el = $('#in-name'); if (el) el.focus(); return null; }
@@ -522,7 +532,7 @@ async function createOnlineRoom() {
 async function joinOnlineRoom(code) {
   const name = needName(); if (!name) return;
   code = String(code || '').replace(/\s+/g, '').toUpperCase();
-  if (code.length !== 5) { toast('Room codes have 5 characters.'); return; }
+  if (!/^([0-9]{2}|[A-Z0-9]{4,8})$/.test(code)) { toast('Type the room code.'); return; }
   closeRoom(); ui.mode = 'online'; snap = { status: 'joining' }; renderPlay();
   try {
     const r0 = await loadOnline();
