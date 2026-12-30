@@ -1,6 +1,6 @@
 /* King of Tokyo Lab: screens. Local games run through the shared online module's createLocal
    (same snapshot shape as online rooms), online rooms through createOnline. */
-import { createLocal, findPlayers } from './online.js?v=7fa634ee';
+import { createLocal, findPlayers } from './online.js?v=b68202f2';
 
 const { CARDS, MONSTERS, EDITIONS } = window.KotCards;
 // CARDS holds the names/costs/texts of one edition at a time: the running game's, else the Settings choice
@@ -513,7 +513,7 @@ function renderSetup(v) {
 // ------------------------------------------------------------------ online
 async function loadOnline() {
   if (net.room) return net.room;
-  const mod = await import('./online.js?v=7fa634ee');
+  const mod = await import('./online.js?v=b68202f2');
   if (net.room) return net.room;
   net.room = mod.createOnline({ game: GAME, gameId: 'king-of-tokyo', botDelayMs: 900 });
   net.room.on('change', s => { if (ui.mode !== 'online') return; onSnap(s); });
