@@ -43,7 +43,7 @@ function seeded(a) {
 const newSeed = () => (Math.floor(Math.random() * 4294967295) >>> 0) || 1;
 const TUT_ID = 'kot-first-game';
 let tour = null;   // made after `ui` exists (its conditions read the running game)
-function openRules(open) { if (COACH && KT) { closePop(); COACH.rules(Object.assign(KT.rules(Art), { open })); } }
+function openRules(open) { if (COACH && KT) { closePop(); COACH.rules(Object.assign(KT.rules(Art), { open, onClose: window.Profile && window.Profile.backStep(() => COACH.closeRules()) })); } }
 
 // ------------------------------------------------------------------ storage
 const KEY = 'kot-lab-v1';
