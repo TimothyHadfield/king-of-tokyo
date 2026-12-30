@@ -44,6 +44,7 @@ try {
   // ---- quitting after a move counts as a loss
   await page.click('#btn-menu');
   await page.click('#btn-quit');
+  await page.click('.pf-dlg [data-a="1"]');   // "Quit this game? It counts as a loss."
   const s1 = await page.evaluate(() => window.Profile.stats());
   ok(s1.games === 1 && s1.losses === 1 && s1.byMode.help && s1.byMode.help.g === 1, 'quit counted as a loss, "with help": ' + JSON.stringify({ g: s1.games, l: s1.losses, m: s1.byMode }));
 
@@ -66,7 +67,8 @@ try {
   ok(s2.s.games === 2 && s2.d, 'Daily recorded: ' + JSON.stringify({ g: s2.s.games, daily: s2.d }));
   const tl = await page.evaluate(() => window.__kot.game.tl.length);
   ok(tl > 5, 'timeline has a frame per turn: ' + tl);
-  await page.evaluate(() => { const x = document.querySelector('#sheet #btn-review2') || document.querySelector('#btn-review'); x.click(); });
+  await page.waitForSelector('#sheet #btn-review2');   // the end card opens after the finish show and would replace an earlier review
+  await page.evaluate(() => document.querySelector('#sheet #btn-review2').click());
   await page.waitForSelector('#sheet .rv-chart');
   ok(await page.isVisible('#sheet .rv-chart polyline'), 'review shows the star race');
   await page.click('#rv-prev'); await page.click('#rv-prev');

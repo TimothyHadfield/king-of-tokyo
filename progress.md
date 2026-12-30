@@ -1,6 +1,7 @@
 # King of Tokyo Lab: progress
 
 ## START HERE
+2026-12-30 (app.js v19, pwa 22), from a new-user test: **"Quit this game" asks first** (it recorded a loss at once). `orStay()` now covers regular games too: quitting, or a new game / Daily / tutorial over a saved one, asks with the challenge games' box once a move was made. Messages let taps through (`.toast` `pointer-events: none`; the Undo message sat on End turn). "Find players" moved beside the code box so "Your name" shows whole. `node tests/keep-game-ui.mjs` (serves itself; failed on the old code).
 2026-12-14: **game log + challenge games** (profile kit 2.0, copied unchanged). `logSync()` in `js/app.js` runs on every `renderPlay()`; names and per-game numbers are `LOG`/`details` in `js/kotprofile.js`. A challenge game has no Undo, green dots or odds strip. Pass and play is logged but never a challenge. Test: `node tests/challenge-ui.mjs <url> <outDir>`. Online recording not checked on live Firebase. `tests/coach-ui.mjs` times out on a sheet's Close button; it did before this change too.
 Read this file, then `CLAUDE.md`, then `docs/rules-check.md`. Last updated 2026-11-27 (fit pass: phone keep cards as name tabs).
 Live: https://timothyhadfield.github.io/king-of-tokyo/ · Repo: TimothyHadfield/king-of-tokyo (public)

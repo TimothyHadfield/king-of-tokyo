@@ -158,8 +158,27 @@ ui.game = null;
 const slotNow = () => (ui.mode === 'online' ? 'online' : 'g');
 const isChal = () => !!PF() && !!snap && !!snap.pub && PF().isChallenge(slotNow());
 const chalOpen = slot => { const o = PF() && PF().openGame(slot); return !!(o && o.c); };
-/** Leaving a challenge game says what it costs first; then() runs if you still want to. */
-function orStay(slot, then) { if (chalOpen(slot)) PF().confirmQuit(slot).then(y => { if (y) then(); }); else then(); }
+/** Leaving a game you have made a move in says what it costs first; then() runs if you still want to. */
+function orStay(slot, then) {
+  if (chalOpen(slot)) { PF().confirmQuit(slot).then(y => { if (y) then(); }); return; }
+  // on the table, or the saved one on the setup screen; a dealt-only, finished or guided game costs nothing
+  const live = slot === 'g' && ui.mode !== 'online', sv = store.saved;
+  const g = !live ? null : room && snap && snap.pub ? ui.game : sv && sv.meta, st = !g ? null : room && room.state ? room.state : sv && sv.state;
+  if (!g || !st || !g.moved || g.recorded || g.tut || ui.tut || st.over) { then(); return; }
+  askQuit(!!PF() && st.players.filter(p => p.kind === 'human').length === 1, then);
+}
+/** The question challenge games ask (js/profile.js confirmQuit, same box and buttons), for a regular game. */
+function askQuit(loss, then) {
+  const box = document.createElement('div');
+  box.className = 'pf-ov pf-ask';
+  box.innerHTML = `<div class="pf-dlg" role="alertdialog" aria-modal="true" aria-label="Quit this game?"><b>Quit this game?</b><p>${loss ? 'It counts as a loss.' : 'It will be lost.'}</p><div><button type="button" class="pf-btn" data-a="0">Keep playing</button><button type="button" class="pf-btn bad" data-a="1">Quit</button></div></div>`;
+  const end = y => { box.remove(); document.removeEventListener('keydown', key, true); if (y) then(); };
+  const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(false); } };
+  box.addEventListener('click', e => { e.stopPropagation(); if (e.target === box) { end(false); return; } const b = e.target.closest('[data-a]'); if (b) end(b.dataset.a === '1'); });
+  document.addEventListener('keydown', key, true);
+  document.body.appendChild(box);
+  $('[data-a="0"]', box).focus({ preventScroll: true });
+}
 function logSync() {
   const P = PF(); if (!P) return;
   let code = null; try { code = localStorage.getItem('online.king-of-tokyo'); } catch (e) { /* blocked */ }
@@ -212,6 +231,7 @@ function startTutorial() {
   if (!tour) return;
   closeSheet(); if (COACH) COACH.closeOffer();
   if (ui.mode === 'online') { toast('Leave the online room first.'); return; }
+  if (store.saved && !store.saved.tut) { orStay('g', () => { recordSaved(store.saved); store.saved = null; save(); startTutorial(); }); return; }
   store.saved = null; save();
   tour.reset();
   if (ui.tab !== 'play') setTab('play', true);
@@ -504,6 +524,7 @@ async function loadOnline() {
 // "Make a room and wait" leaves seat 2 open for a friend if every other seat is a computer.
 findPlayers({
   online: loadOnline, code: '#in-code', join: '#btn-join', create: '#btn-create',
+  after: '#btn-join',   // beside the short code box: next to Create room it squeezed the "Your name" box
   onCreate: () => {
     const k = store.settings.kinds;
     if (k.length > 1 && !k.slice(1).includes('human')) { k[1] = 'human'; save(); }
@@ -1421,8 +1442,7 @@ function startDaily() {
   if (dailyDone()) { openStats('daily'); return; }
   if (room && snap && snap.pub && !snap.pub.over) { toast('Finish or quit this game first.'); return; }
   if (P.isOpen()) P.closePanel();
-  if (store.saved && chalOpen('g')) { orStay('g', () => { recordSaved(store.saved); store.saved = null; save(); startDaily(); }); return; }
-  if (store.saved) { recordSaved(store.saved); store.saved = null; save(); }
+  if (store.saved) { orStay('g', () => { recordSaved(store.saved); store.saved = null; save(); startDaily(); }); return; }
   const day = P.daily.date();
   if (ui.tab !== 'play') setTab('play', true);
   startLocal(null, false, false, { day, seed: (P.daily.seed(day, 'king-of-tokyo') >>> 0) || 1 });
