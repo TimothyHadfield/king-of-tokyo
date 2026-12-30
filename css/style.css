@@ -649,3 +649,12 @@ table.res tr.me td:first-child { font-weight: 700; }
   .setup:has(.dense) .panel { gap: 6px; padding-top: 7px; padding-bottom: 7px; }
   .seats.dense .seatrow { min-height: 30px; }
 }
+/* the game's icon at the top left: opens the menu of all games (on a laptop the menu on the edge has it) */
+.hub { position: relative; flex: none; display: block; width: 26px; height: 26px; }
+:not(.hero) > .hub img { display: block; width: 26px; height: 26px; border-radius: 6px; }
+.hub::after { content: ""; position: absolute; inset: -8px -10px -8px -8px; }
+.hero .hub { width: auto; height: auto; } .hero .hub img, .hero .hub svg { display: block; }
+.opps .hub { align-self: center; }
+@media (max-width: 899px) { .setup:has(.dense) .hero .hub img[src] { display: block; width: 26px; height: 26px; border-radius: 6px; } }
+@media (min-width: 900px) { :not(.hero) > .hub { display: none; } }
+@media (min-width: 361px) and (max-width: 899px) { .opps.many .seat .av { width: 17px; height: 17px; justify-self: start; } .opps.many .seat .nmx { margin-left: -4px; letter-spacing: -.02em; } }

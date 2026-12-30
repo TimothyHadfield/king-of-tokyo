@@ -466,7 +466,7 @@ function renderSetup(v) {
   const seatRows = kinds.map((k, i) => `<div class="seatrow"><button class="icon-btn" style="width:38px;height:36px;border:0;background:none" data-mon-pick="${i}" aria-label="Change monster">${Art.monster(st.mons[i], 32)}</button><span class="nmx">${MONSTERS[st.mons[i]].name} <span class="muted small">· ${k === 'human' ? (i === 0 ? esc(st.name || 'You') : 'Person ' + (i + 1)) : st.level[0].toUpperCase() + st.level.slice(1)}</span></span>
       <button class="btn small kindbtn" data-seat="${i}" ${i === 0 ? 'disabled' : ''}>${k === 'human' ? 'Person' : 'Computer'}</button></div>`).join('');
   v.innerHTML = `<div class="setup">
-    <div class="hero"><img src="icon.svg" alt=""><div class="grow"><h1>King of Tokyo Lab</h1><p>Smash Tokyo with exact dice odds.</p></div>${KT && COACH ? '<button class="btn small" id="btn-rules0">Rules</button>' : ''}</div>
+    <div class="hero"><a class="hub" href="../" aria-label="All games"><img src="icon.svg" alt=""></a><div class="grow"><h1>King of Tokyo Lab</h1><p>Smash Tokyo with exact dice odds.</p></div>${KT && COACH ? '<button class="btn small" id="btn-rules0">Rules</button>' : ''}</div>
     <div class="panel">
       <div class="row"><span class="label grow">Monsters</span>${qTip('Each extra “Person” seat is another player passing this phone. With 5 or 6 monsters, Tokyo Bay opens as a second spot in Tokyo.')}</div>
       <div class="seg" id="seg-n">${[2, 3, 4, 5, 6].map(n => `<button data-n="${n}" aria-pressed="${kinds.length === n}">${n}</button>`).join('')}</div>
@@ -769,7 +769,7 @@ function renderGame(v) {
   // table on every tap: about 4x slower than before the table look in Safari's engine, measured)
   const wide = SIDE.matches;
   // wide laptop: the odds strip sits in the side panel above the log, off the table
-  const html = `<div class="opps${P.length - (P[me] ? 1 : 0) >= 5 ? ' many' : ''}">${opps}</div>
+  const html = `<div class="opps${P.length - (P[me] ? 1 : 0) >= 5 ? ' many' : ''}"><a class="hub" href="../" aria-label="All games"><img src="icon.svg" alt=""></a>${opps}</div>
     ${board}
     <div class="market" id="market" data-pile="${esc(discardFaces(pub).length + ':' + (pub.discardTop || ui.discards || []).join(','))}">${market}</div>
     <div class="status"><div class="grow" style="min-width:0"><div class="who">${who}</div></div><span class="sub">${sub}</span>
