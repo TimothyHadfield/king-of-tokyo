@@ -815,7 +815,7 @@ function renderGame(v) {
   if (pub.over && !ui.endShown) {
     ui.endShown = true;
     const ms = ui.finaleUntil > Date.now() ? ui.finaleUntil - Date.now() : 700;
-    setTimeout(() => { ui.finaleUntil = 0; if (ui.tab === 'play' && room) renderPlay(); showEnd(); }, ms);
+    setTimeout(() => { ui.finaleUntil = 0; if (ui.tab === 'play' && room) renderPlay(); if (ui.sheetKind !== 'review') showEnd(); }, ms); // a review opened meanwhile stays; Results under the table opens the card
   }
   ui.sawLive = !pub.over;
   // nothing left to do with the dice: resolve on its own
@@ -1522,6 +1522,7 @@ function reviewSheet() {
     $('#rv-at', el).oninput = e => go(+e.target.value);
     $('#btn-x', el).onclick = closeSheet;
   });
+  ui.sheetKind = 'review';
 }
 
 // ================================================================== ODDS tab (also a table companion)

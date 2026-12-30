@@ -62,13 +62,21 @@ try {
     await page.waitForTimeout(40);
   }
   ok(await page.evaluate(() => window.__kot.snap.pub.over), 'Daily played to the end');
-  await page.waitForTimeout(1500);
+  // a review opened while the winner still glows is not replaced by the end card that comes a moment later
+  const early = await page.evaluate(() => { const card = !!document.querySelector('#sheet .endcard'); document.querySelector('#btn-review').click(); return { card, review: !!document.querySelector('#sheet .rv-chart') }; });
+  ok(!early.card && early.review, 'Review opened from the table before the end card: ' + JSON.stringify(early));
+  await page.waitForTimeout(4000);
+  ok(await page.evaluate(() => !!document.querySelector('#sheet .rv-chart') && !document.querySelector('#sheet .endcard')), 'the review is still open after the end card was due');
+  if (shots) await page.screenshot({ path: join(shots, 'kot-review-kept-393.png') });
+  await page.evaluate(() => { const x = document.querySelector('#sheet #btn-x'); if (x) x.click(); });
+  await page.click('#btn-results');
+  ok(await page.isVisible('#sheet .endcard #btn-review2'), 'Results under the table still opens the end card');
+  if (shots) await page.screenshot({ path: join(shots, 'kot-end-393.png') });
   const s2 = await page.evaluate(() => ({ s: window.Profile.stats(), d: window.Profile.daily.played() }));
   ok(s2.s.games === 2 && s2.d, 'Daily recorded: ' + JSON.stringify({ g: s2.s.games, daily: s2.d }));
   const tl = await page.evaluate(() => window.__kot.game.tl.length);
   ok(tl > 5, 'timeline has a frame per turn: ' + tl);
-  await page.waitForSelector('#sheet #btn-review2');   // the end card opens after the finish show and would replace an earlier review
-  await page.evaluate(() => document.querySelector('#sheet #btn-review2').click());
+  await page.click('#sheet #btn-review2');
   await page.waitForSelector('#sheet .rv-chart');
   ok(await page.isVisible('#sheet .rv-chart polyline'), 'review shows the star race');
   await page.click('#rv-prev'); await page.click('#rv-prev');
