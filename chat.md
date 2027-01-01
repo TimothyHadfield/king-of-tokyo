@@ -1,5 +1,7 @@
 # King of Tokyo Lab: chat log
 
+## 2027-01-01: shared kits e980ca45 / 2.5.2 / 1.0.4 (builder rollout-A): copied in, three small changes around joining, leaving and reloading a room; see progress.md.
+
 ## 2026-10-20: first build (builder agent, manager wave "add 12 games")
 - **Asked** (Tim): "add risk, clue, battleship, connect four, stratego, clue, checkers, pandemic, splendor, king of tokyo, 7 wonders, and evolution to the list of games." The manager briefed a phase 1 + phase 2 build: exact rules plus variants, mixed human/computer/online seats, rules-check, ideas, original art, QA pass.
 - **Decided**: 2016 rules by default, 2011 as a switch; Tokyo Bay automatic at 5-6; 2-player variant switch; random first player; reshuffle on an empty deck; no official art (copyright).

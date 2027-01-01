@@ -1,6 +1,6 @@
 /* King of Tokyo Lab: screens. Local games run through the shared online module's createLocal
    (same snapshot shape as online rooms), online rooms through createOnline. */
-import { createLocal, findPlayers } from './online.js?v=b68202f2';
+import { createLocal, findPlayers } from './online.js?v=e980ca45';
 
 const { CARDS, MONSTERS, EDITIONS } = window.KotCards;
 // CARDS holds the names/costs/texts of one edition at a time: the running game's, else the Settings choice
@@ -65,6 +65,8 @@ function load() {
   return { settings: s, saved, online: !!o.online, study: Array.isArray(o.study) ? o.study.slice(-200) : [], keepSel, recOnline: typeof o.recOnline === 'string' ? o.recOnline.slice(0, 40) : '' };
 }
 const store = load();
+const kitRoom = () => { try { return !!localStorage.getItem('online.king-of-tokyo'); } catch (e) { return false; } };
+if (kitRoom()) store.online = true;   // a reload without internet dropped our own mark, but the kit kept the room: try it again
 // each seat's monster: distinct, one per seat
 function fixMons() {
   const st = store.settings;
@@ -256,6 +258,7 @@ window.addEventListener('popstate', () => {
   if (ui.pfOpen) { ui.pfOpen = false; if (window.Profile && window.Profile.isOpen()) window.Profile.closePanel(); return; }
   if (COACH && COACH.rulesOpen()) { COACH.closeRules(); history.pushState({ tab: ui.tab }, '', '#' + ui.tab); return; }
   if (ui.sheetOpen) { closeSheet(); history.pushState({ tab: ui.tab }, '', '#' + ui.tab); return; }
+  if (net.joining) leaveOnline();   // still asking the host: stop asking
   setTab((location.hash || '#play').slice(1), false);
 });
 
@@ -513,7 +516,7 @@ function renderSetup(v) {
 // ------------------------------------------------------------------ online
 async function loadOnline() {
   if (net.room) return net.room;
-  const mod = await import('./online.js?v=b68202f2');
+  const mod = await import('./online.js?v=e980ca45');
   if (net.room) return net.room;
   net.room = mod.createOnline({ game: GAME, gameId: 'king-of-tokyo', botDelayMs: 900 });
   net.room.on('change', s => { if (ui.mode !== 'online') return; onSnap(s); });
@@ -555,15 +558,20 @@ async function joinOnlineRoom(code) {
   code = String(code || '').replace(/\s+/g, '').toUpperCase();
   if (!/^([0-9]{2}|[A-Z0-9]{4,8})$/.test(code)) { toast('Type the room code.'); return; }
   closeRoom(); ui.mode = 'online'; snap = { status: 'joining' }; renderPlay();
+  const ask = net.ask = {};   // this try: leaving (or the next try) ends it, and then the screen is no longer ours to clear
+  net.joining = true;
   try {
     const r0 = await loadOnline();
+    if (net.ask !== ask) return;
     room = r0;
     const r = await r0.joinRoom(code, name);
-    if (!r.ok) { toast(r.message); ui.mode = null; room = null; snap = null; renderPlay(); return; }
+    if (net.ask === ask) net.joining = false;
+    if (!r.ok) { if (!r.left) toast(r.message); if (net.ask !== ask) return; ui.mode = null; room = null; snap = null; renderPlay(); return; }
     store.online = true; save();
-  } catch (e) { toast('Online play couldn’t load. Check your internet.'); ui.mode = null; room = null; snap = null; renderPlay(); }
+  } catch (e) { if (net.ask !== ask) return; net.joining = false; toast('Online play couldn’t load. Check your internet.'); ui.mode = null; room = null; snap = null; renderPlay(); }
 }
 async function leaveOnline() {
+  net.ask = null; net.joining = false;
   const r = net.room;
   if (PF()) PF().abandon('online');
   ui.mode = null; room = null; snap = null; store.online = false; save();
@@ -1665,8 +1673,8 @@ setTab((location.hash || '#play').slice(1), false);
 if (store.online) {
   ui.mode = 'online'; snap = { status: 'joining' }; renderPlay();
   loadOnline().then(r => { room = r; return r.resume(); }).then(ok => {
-    if (!ok) { store.online = false; save(); ui.mode = null; room = null; snap = null; }
-    renderPlay();
+    if (!ok) { store.online = false; ui.mode = null; room = null; snap = null; }
+    save(); renderPlay();
   }).catch(() => { store.online = false; save(); ui.mode = null; room = null; snap = null; renderPlay(); });
 }
 window.__kot = { get snap() { return snap; }, get room() { return room; }, act, get tour() { return tour; }, get tut() { return !!ui.tut; }, get game() { return ui.game; }, undo, canUndo, startDaily, reviewSheet, openStats, setTab };
